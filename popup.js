@@ -74,9 +74,17 @@ async function renderModels() {
       : `Models as of ${ago(models.seenAt)}.`;
 }
 
+// Grow the prompt box to fit its text (CSS max-height caps it; the user can still drag-resize).
+function fitTemplate() {
+  const t = $("template");
+  t.style.height = "auto";
+  t.style.height = `${t.scrollHeight + t.offsetHeight - t.clientHeight}px`;
+}
+
 async function renderSettings() {
   const s = await settings();
   $("template").value = s.template;
+  fitTemplate();
   $("autoSend").checked = s.autoSend;
   $("otherSites").checked = s.otherSites;
   await renderModels();
@@ -169,6 +177,7 @@ $("model").addEventListener("change", async () => {
 });
 $("customModel").addEventListener("change", () => save({ model: $("customModel").value.trim() }));
 $("template").addEventListener("change", () => save({ template: $("template").value.trim() || YTS.DEFAULTS.template }));
+$("template").addEventListener("input", fitTemplate);
 $("autoSend").addEventListener("change", () => save({ autoSend: $("autoSend").checked }));
 $("otherSites").addEventListener("change", () => save({ otherSites: $("otherSites").checked }));
 $("reset").addEventListener("click", async () => {

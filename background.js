@@ -31,9 +31,7 @@ async function summarize(rawUrl, fromTab) {
   const url = YTS.canonicalUrl(rawUrl);
   if (!url) return false;
   const { template, model, autoSend } = await settings();
-  const prompt = (template || YTS.DEFAULTS.template).includes("{url}")
-    ? template.replaceAll("{url}", url)
-    : `${template} ${url}`;
+  const prompt = YTS.buildPrompt(template, url);
   const props = { url: GEMINI_URL, active: true };
   if (fromTab && fromTab.id >= 0) {
     props.index = fromTab.index + 1;

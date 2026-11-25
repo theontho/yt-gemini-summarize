@@ -57,11 +57,24 @@
     for (const type of ["pointerdown", "mousedown", "mouseup", "pointerup", "touchstart", "dblclick"]) {
       host.addEventListener(type, (e) => e.stopPropagation(), true);
     }
+    // The host element sits in the page's DOM, so the page can dispatch synthetic events at it. Only real
+    // user gestures (isTrusted) may summarize or open settings.
     host.addEventListener("click", (e) => {
       stop(e);
-      summarize(getUrl());
+      if (!e.isTrusted) return;
+      if (e.shiftKey && api.openSettings) api.openSettings();
+      else summarize(getUrl());
     }, true);
+    // Userscript builds have no toolbar popup, so right-click / long-press on the button opens settings.
+    if (api.openSettings) {
+      host.addEventListener("contextmenu", (e) => {
+        if (!e.isTrusted) return;
+        stop(e);
+        api.openSettings();
+      }, true);
+    }
     host.addEventListener("keydown", (e) => {
+      if (!e.isTrusted) return;
       if (e.key === "Enter" || e.key === " ") {
         stop(e);
         summarize(getUrl());

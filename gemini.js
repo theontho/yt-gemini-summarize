@@ -32,6 +32,9 @@
       (b) => !b.disabled && b.getAttribute("aria-disabled") !== "true" && b.offsetParent !== null,
     );
   const editorText = (el) => (el.value ?? el.innerText ?? "").trim();
+  // Gemini renders each prompt line as a paragraph, so compare multi-line prompts whitespace-insensitively.
+  const squash = (s) => s.replace(/\s+/g, " ").trim();
+  const hasText = (el, text) => squash(editorText(el)).includes(squash(text));
 
   function insert(editor, text) {
     editor.focus();
@@ -42,8 +45,8 @@
     }
     document.execCommand("selectAll", false);
     document.execCommand("insertText", false, text);
-    if (!editorText(editor).includes(text)) {
-      editor.textContent = text;
+    if (!hasText(editor, text)) {
+      editor.innerText = text;
       editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
     }
   }
@@ -130,7 +133,7 @@
     else editor?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, bubbles: true }));
     return !!(await waitFor(() => {
       const e = findEditor();
-      return !e || !editorText(e).includes(prompt);
+      return !e || !hasText(e, prompt);
     }, 5000));
   }
 
@@ -158,7 +161,7 @@
       insert(current, pending.prompt);
       await sleep(500);
       const after = findEditor();
-      if (!after || !editorText(after).includes(pending.prompt)) continue;
+      if (!after || !hasText(after, pending.prompt)) continue;
       if (pending.autoSend && !(await sendAndConfirm(pending.prompt))) continue;
       await api.runtime.sendMessage({ type: "ackPrompt" });
       report({ stage: pending.autoSend ? "sent" : "inserted", error: null });

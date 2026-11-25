@@ -21,7 +21,8 @@ button.link { border: 0; background: none; color: var(--muted); cursor: pointer;
 label { display: block; margin: 6px 0; }
 label small { color: var(--muted); }
 label.check { display: flex; gap: 6px; align-items: center; }
-select, input[type=text] { display: block; width: 100%; box-sizing: border-box; margin-top: 2px; padding: 4px 6px; font: inherit; }
+textarea { resize: vertical; min-height: 4.5em; max-height: 300px; overflow-y: auto; line-height: 1.4; }
+select, input[type=text], textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 2px; padding: 4px 6px; font: inherit; }
 .note { font-size: 11px; color: var(--muted); margin-top: 2px; }
 .note:empty { display: none; }
 .foot { display: flex; justify-content: space-between; margin-top: 4px; font-size: 11px; }

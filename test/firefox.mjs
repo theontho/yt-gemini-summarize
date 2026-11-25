@@ -1,5 +1,5 @@
 // Firefox smoke test via Selenium: node test/firefox.mjs (needs dist/*.zip from `npm run build`)
-import { Builder } from "selenium-webdriver";
+import { Builder, By } from "selenium-webdriver";
 import firefox from "selenium-webdriver/firefox.js";
 import fs from "node:fs";
 import path from "node:path";
@@ -22,7 +22,9 @@ try {
   const n = await driver.executeScript("return document.querySelectorAll('yts-summarize').length");
   check("Firefox: thumbnails get buttons", n > 5, `${n}`);
   const main = await driver.getWindowHandle();
-  await driver.executeScript("document.querySelector('yts-summarize').click()");
+  // A real pointer click: the button ignores synthetic (untrusted) events.
+  const first = await driver.findElement(By.css("yts-summarize"));
+  await driver.actions().move({ origin: first }).click().perform();
   await sleep(2000);
   const handles = await driver.getAllWindowHandles();
   check("Firefox: click opens a tab", handles.length === 2);

@@ -33,5 +33,10 @@
 
   const DEFAULTS = { template: "summarize {url}", model: "Flash-Lite", autoSend: true, otherSites: true };
 
-  globalThis.YTS = { videoId, watchUrl, canonicalUrl, DEFAULTS };
+  function buildPrompt(template, url) {
+    const t = template || DEFAULTS.template;
+    return t.includes("{url}") ? t.replaceAll("{url}", url) : `${t} ${url}`;
+  }
+
+  globalThis.YTS = { videoId, watchUrl, canonicalUrl, buildPrompt, DEFAULTS };
 })();
