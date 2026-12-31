@@ -66,6 +66,14 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       .then(sendResponse, () => sendResponse(false));
     return true;
   }
+  if (msg?.type === "openVideoInBackground" && sender.tab && sender.url
+      && /^https?:\/\//.test(msg.url) && YTS.canonicalUrl(msg.url)
+      && new URL(msg.url).origin === new URL(sender.url).origin) {
+    const { id, index, windowId } = sender.tab;
+    api.tabs.create({ url: msg.url, active: false, openerTabId: id, index: index + 1, windowId })
+      .then(() => sendResponse(true), () => sendResponse(false));
+    return true;
+  }
   if (msg?.type === "status" && sender.tab) {
     updateRun(sender.tab.id, msg.patch).then(() => sendResponse(true), () => sendResponse(false));
     return true;

@@ -61,10 +61,14 @@ async function summarize(rawUrl) {
   await store.set(`pending:${nonce}`, { prompt, model, autoSend, created: Date.now() });
   await store.set("lastRun", { url, prompt, model, autoSend, nonce, startedAt: Date.now(), stage: "opening" });
   const target = `${GEMINI_URL}#yts=${nonce}`;
-  // The Userscripts app (Safari) takes an "open in background" boolean instead of an options object.
-  if (/^userscripts$/i.test(gm.handler)) await gm.open(target, false);
-  else await gm.open(target, { active: true, insert: true, setParent: true });
+  await openTab(target, true);
   return true;
+}
+
+function openTab(url, active) {
+  // The Userscripts app (Safari) takes an "open in background" boolean instead of an options object.
+  if (/^userscripts$/i.test(gm.handler)) return gm.open(url, !active);
+  return gm.open(url, { active, insert: true, setParent: true });
 }
 
 // Gemini side: the prompt is only handed to the tab whose URL carries its nonce. Read at document-start,
@@ -117,6 +121,9 @@ async function handle(msg) {
   switch (msg?.type) {
     case "summarize":
       return summarize(msg.url);
+    case "openVideoInBackground":
+      await openTab(msg.url, false);
+      return true;
     case "status":
       await updateRun(msg.patch);
       return true;

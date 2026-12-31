@@ -48,23 +48,38 @@
   // Hover autoplay draws a separate floating player (ytd-video-preview) over Shorts thumbnails,
   // covering the thumbnail's button, so the preview gets its own button for whatever it is playing.
   const PREVIEW_LINK_SEL = 'a.ytdVideoPreviewMediaContainerLink[href], a[href*="/watch?v="], a[href*="/shorts/"]';
+  const previewLink = (preview) => preview.querySelector(PREVIEW_LINK_SEL);
+
+  // YouTube's preview link can have zero height, leaving the player and our overlay outside its hit area.
+  document.addEventListener("auxclick", (e) => {
+    if (!e.isTrusted || e.button !== 1 || e.target.closest?.("a[href]")) return;
+    const preview = e.target.closest?.("ytd-video-preview");
+    const a = preview && previewLink(preview);
+    if (!a || a.origin !== location.origin || !YTS.canonicalUrl(a.href)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    api.runtime.sendMessage({ type: "openVideoInBackground", url: a.href }).catch?.(() => {});
+  }, true);
+
   function addPreviewButtons() {
     for (const preview of document.querySelectorAll("ytd-video-preview")) {
-      const link = () => preview.querySelector(PREVIEW_LINK_SEL);
       let btn = preview.querySelector(":scope > yts-summarize");
       if (!btn) {
-        btn = makeButton(() => link()?.href || "", { dim: true });
+        btn = makeButton(() => previewLink(preview)?.href || "", { dim: true });
         Object.assign(btn.style, { position: "absolute", zIndex: "2100" });
         preview.appendChild(btn);
       }
-      const a = link();
-      btn.style.display = a && YTS.canonicalUrl(a.href) ? "" : "none";
+      const a = previewLink(preview);
+      const hasVideo = !!(a && YTS.canonicalUrl(a.href));
+      preview.toggleAttribute("data-yts-video-preview", hasVideo);
+      btn.style.display = hasVideo ? "" : "none";
       if (a) layoutThumbButton(btn, preview.clientWidth, isCompact(a, preview.clientWidth));
     }
   }
 
   const style = document.createElement("style");
   style.textContent = `
+    ytd-video-preview[data-yts-video-preview] { cursor: pointer; }
     ytd-watch-metadata #title h1.yts-inline > yt-formatted-string { display: inline; }
     /* No negative margins: the title clips at its line box (overflow: hidden), so the button must stay
        inside it; middle alignment grows the line box if the button is taller than the text. */

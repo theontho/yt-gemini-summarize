@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YouTube → Gemini Summarize
 // @namespace    https://github.com/theontho/yt-gemini-summarize
-// @version      1.2.3
+// @version      1.2.5
 // @description  Adds a Summarize button to YouTube videos, thumbnails, embeds and links that opens a new Gemini chat to summarize the video. Right-click a ✦ button (or use the userscript menu) for settings.
 // @author       theontho
 // @license      MIT
@@ -94,10 +94,14 @@
     await store.set(`pending:${nonce}`, { prompt, model, autoSend, created: Date.now() });
     await store.set("lastRun", { url, prompt, model, autoSend, nonce, startedAt: Date.now(), stage: "opening" });
     const target = `${GEMINI_URL}#yts=${nonce}`;
-    // The Userscripts app (Safari) takes an "open in background" boolean instead of an options object.
-    if (/^userscripts$/i.test(gm.handler)) await gm.open(target, false);
-    else await gm.open(target, { active: true, insert: true, setParent: true });
+    await openTab(target, true);
     return true;
+  }
+
+  function openTab(url, active) {
+    // The Userscripts app (Safari) takes an "open in background" boolean instead of an options object.
+    if (/^userscripts$/i.test(gm.handler)) return gm.open(url, !active);
+    return gm.open(url, { active, insert: true, setParent: true });
   }
 
   // Gemini side: the prompt is only handed to the tab whose URL carries its nonce. Read at document-start,
@@ -150,6 +154,9 @@
     switch (msg?.type) {
       case "summarize":
         return summarize(msg.url);
+      case "openVideoInBackground":
+        await openTab(msg.url, false);
+        return true;
       case "status":
         await updateRun(msg.patch);
         return true;
@@ -582,23 +589,38 @@
       // Hover autoplay draws a separate floating player (ytd-video-preview) over Shorts thumbnails,
       // covering the thumbnail's button, so the preview gets its own button for whatever it is playing.
       const PREVIEW_LINK_SEL = 'a.ytdVideoPreviewMediaContainerLink[href], a[href*="/watch?v="], a[href*="/shorts/"]';
+      const previewLink = (preview) => preview.querySelector(PREVIEW_LINK_SEL);
+
+      // YouTube's preview link can have zero height, leaving the player and our overlay outside its hit area.
+      document.addEventListener("auxclick", (e) => {
+        if (!e.isTrusted || e.button !== 1 || e.target.closest?.("a[href]")) return;
+        const preview = e.target.closest?.("ytd-video-preview");
+        const a = preview && previewLink(preview);
+        if (!a || a.origin !== location.origin || !YTS.canonicalUrl(a.href)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        api.runtime.sendMessage({ type: "openVideoInBackground", url: a.href }).catch?.(() => {});
+      }, true);
+
       function addPreviewButtons() {
         for (const preview of document.querySelectorAll("ytd-video-preview")) {
-          const link = () => preview.querySelector(PREVIEW_LINK_SEL);
           let btn = preview.querySelector(":scope > yts-summarize");
           if (!btn) {
-            btn = makeButton(() => link()?.href || "", { dim: true });
+            btn = makeButton(() => previewLink(preview)?.href || "", { dim: true });
             Object.assign(btn.style, { position: "absolute", zIndex: "2100" });
             preview.appendChild(btn);
           }
-          const a = link();
-          btn.style.display = a && YTS.canonicalUrl(a.href) ? "" : "none";
+          const a = previewLink(preview);
+          const hasVideo = !!(a && YTS.canonicalUrl(a.href));
+          preview.toggleAttribute("data-yts-video-preview", hasVideo);
+          btn.style.display = hasVideo ? "" : "none";
           if (a) layoutThumbButton(btn, preview.clientWidth, isCompact(a, preview.clientWidth));
         }
       }
 
       const style = document.createElement("style");
       style.textContent = `
+        ytd-video-preview[data-yts-video-preview] { cursor: pointer; }
         ytd-watch-metadata #title h1.yts-inline > yt-formatted-string { display: inline; }
         /* No negative margins: the title clips at its line box (overflow: hidden), so the button must stay
            inside it; middle alignment grows the line box if the button is taller than the text. */
